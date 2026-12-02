@@ -47,6 +47,19 @@ jobs:
       - name: Validate Compose model
         run: docker compose --env-file .env.example config --quiet
 
+      # Every pulled image is pinned by digest, so a tag that moves upstream changes nothing on the
+      # Pi until quarterly-update.sh moves the pin. pi-stack/ images are built locally and have no
+      # digest to pin.
+      - name: Check image digest pins
+        run: |
+          unpinned=$(docker compose --env-file .env.example config --images \
+            | grep -v '^pi-stack/' | grep -Ev '@sha256:[0-9a-f]{64}$' || true)
+          if [ -n "$unpinned" ]; then
+            echo "::error file=docker-compose.yml::Pin these images by digest:"
+            echo "$unpinned"
+            exit 1
+          fi
+
       - name: Build Caddy with the DuckDNS module
         run: docker compose --env-file .env.example build caddy
 
